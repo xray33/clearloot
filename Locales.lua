@@ -64,6 +64,8 @@ local L = {
     SETTINGS_HIDE_PASS_DESC = "Do not display players who selected Pass in the roll list (ideal for 20/40-man raids).",
     SETTINGS_HIDE_PENDING = "Hide Pending Players",
     SETTINGS_HIDE_PENDING_DESC = "Do not display players who have not answered yet.",
+    SETTINGS_HIDE_LOOT_CHAT = "Hide Loot Roll Chat Messages",
+    SETTINGS_HIDE_LOOT_CHAT_DESC = "Hide individual Need/Greed/Pass roll spam from chat windows while keeping winner and loot announcements visible. ClearLoot continues tracking all rolls normally.",
     SETTINGS_THEME = "Color Theme",
     SETTINGS_THEME_DESC = "Choose the border and background visual style for the ClearLoot window.",
     SETTINGS_THEME_FOREVER = "Classic Forever (Bronze - Default)",
@@ -161,6 +163,8 @@ if locale == "ruRU" then
     L.SETTINGS_HIDE_PASS_DESC = "Не показывать в списке игроков, выбравших «Отказ» (удобно в рейдах на 20/40 чел.)."
     L.SETTINGS_HIDE_PENDING = "Скрывать еще не ответивших"
     L.SETTINGS_HIDE_PENDING_DESC = "Не показывать в списке игроков, которые еще раздумывают над выбором."
+    L.SETTINGS_HIDE_LOOT_CHAT = "Скрывать броски в чате"
+    L.SETTINGS_HIDE_LOOT_CHAT_DESC = "Скрывает спам сообщений о выборе и бросках (Мне это нужно / Не откажусь / Отказ) в чате, сохраняя сообщения о победителе и получении добычи. Отслеживание ClearLoot продолжает работать."
     L.SETTINGS_THEME = "Цветовая тема"
     L.SETTINGS_THEME_DESC = "Выберите визуальный стиль рамки и фона окна ClearLoot."
     L.SETTINGS_THEME_FOREVER = "Classic Forever (Бронза — по умолч.)"
@@ -262,6 +266,8 @@ elseif locale == "deDE" then
     L.SETTINGS_HIDE_PASS_DESC = "Blendet Spieler aus, die Gepasst gewählt haben (ideal für 20/40-Spieler-Schlachtzüge)."
     L.SETTINGS_HIDE_PENDING = "Ausstehende Spieler ausblenden"
     L.SETTINGS_HIDE_PENDING_DESC = "Blendet Spieler aus, die noch nicht gewürfelt haben."
+    L.SETTINGS_HIDE_LOOT_CHAT = "Beutewurf-Chat ausblenden"
+    L.SETTINGS_HIDE_LOOT_CHAT_DESC = "Blendet einzelne Bedarf-/Gier-/Passen-Wurfmeldungen im Chat aus, während Gewinner- und Beutemeldungen sichtbar bleiben. ClearLoot verfolgt alle Würfe normal weiter."
     L.SETTINGS_THEME = "Farbthema"
     L.SETTINGS_THEME_DESC = "Wähle den Rahmen- und Hintergrundstil des ClearLoot-Fensters."
     L.SETTINGS_THEME_FOREVER = "Classic Forever (Bronze - Standard)"
@@ -354,6 +360,8 @@ elseif locale == "frFR" then
     L.SETTINGS_HIDE_PASS_DESC = "Ne pas afficher les joueurs qui ont choisi Passer (idéal en raid 20/40)."
     L.SETTINGS_HIDE_PENDING = "Masquer les joueurs en attente"
     L.SETTINGS_HIDE_PENDING_DESC = "Ne pas afficher les joueurs qui n'ont pas encore répondu."
+    L.SETTINGS_HIDE_LOOT_CHAT = "Masquer les jets dans le chat"
+    L.SETTINGS_HIDE_LOOT_CHAT_DESC = "Masque le spam des choix et jets (Besoin/Cupidité/Passer) dans le chat tout en conservant les messages de gagnant et de butin. ClearLoot continue de tout suivre."
     L.SETTINGS_THEME = "Thème visuel"
     L.SETTINGS_THEME_DESC = "Choisissez le style de bordure et d'arrière-plan de la fenêtre ClearLoot."
     L.SETTINGS_THEME_FOREVER = "Classic Forever (Bronze - Défaut)"
@@ -446,6 +454,8 @@ elseif locale == "esES" or locale == "esMX" then
     L.SETTINGS_HIDE_PASS_DESC = "No muestra a los jugadores que seleccionaron Pasar (ideal para bandas de 20/40)."
     L.SETTINGS_HIDE_PENDING = "Ocultar jugadores pendientes"
     L.SETTINGS_HIDE_PENDING_DESC = "No muestra a los jugadores que aún no han respondido."
+    L.SETTINGS_HIDE_LOOT_CHAT = "Ocultar tiradas en el chat"
+    L.SETTINGS_HIDE_LOOT_CHAT_DESC = "Oculta los mensajes de Necesidad/Codicia/Pasar en el chat manteniendo los anuncios de ganador y botín. ClearLoot sigue rastreando todas las tiradas."
     L.SETTINGS_THEME = "Tema de color"
     L.SETTINGS_THEME_DESC = "Elige el estilo visual del borde y fondo de la ventana ClearLoot."
     L.SETTINGS_THEME_FOREVER = "Classic Forever (Bronce - Predeterminado)"
@@ -538,6 +548,8 @@ elseif locale == "ptBR" or locale == "ptPT" then
     L.SETTINGS_HIDE_PASS_DESC = "Não exibe jogadores que escolheram Passar (ideal para raides de 20/40 jogadores)."
     L.SETTINGS_HIDE_PENDING = "Ocultar jogadores pendentes"
     L.SETTINGS_HIDE_PENDING_DESC = "Não exibe jogadores que ainda não responderam."
+    L.SETTINGS_HIDE_LOOT_CHAT = "Ocultar rolagens no chat"
+    L.SETTINGS_HIDE_LOOT_CHAT_DESC = "Oculta o spam de Necessidade/Ganância/Passar no chat, mantendo os anúncios de vencedor e saque. O ClearLoot continua rastreando todas as rolagens."
     L.SETTINGS_THEME = "Tema de cores"
     L.SETTINGS_THEME_DESC = "Escolha o estilo visual da borda e do fundo da janela ClearLoot."
     L.SETTINGS_THEME_FOREVER = "Classic Forever (Bronze - Padrão)"
@@ -630,6 +642,8 @@ elseif locale == "itIT" then
     L.SETTINGS_HIDE_PASS_DESC = "Non mostrare i giocatori che hanno selezionato Passa (ideale per incursioni da 20/40)."
     L.SETTINGS_HIDE_PENDING = "Nascondi giocatori in attesa"
     L.SETTINGS_HIDE_PENDING_DESC = "Non mostrare i giocatori che non hanno ancora risposto."
+    L.SETTINGS_HIDE_LOOT_CHAT = "Nascondi tiri in chat"
+    L.SETTINGS_HIDE_LOOT_CHAT_DESC = "Nasconde lo spam dei tiri (Necessità/Avidità/Passa) nella chat mantenendo visibili vincitore e bottino. ClearLoot continua a tracciare tutti i tiri."
     L.SETTINGS_THEME = "Tema colore"
     L.SETTINGS_THEME_DESC = "Scegli lo stile visivo del bordo e dello sfondo della finestra ClearLoot."
     L.SETTINGS_THEME_FOREVER = "Classic Forever (Bronzo - Predefinito)"

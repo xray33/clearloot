@@ -1419,6 +1419,11 @@ function RollTrackerFrame:Refresh(isNewRoll)
         return
     end
 
+    if self._lastRenderedRollID ~= session.rollID then
+        self._lastRenderedRollID = session.rollID
+        frame.scrollOffset = 0
+    end
+
     local activeRolls = DataTracker:GetActiveRolls()
     self:UpdateTabs(activeRolls, session.rollID)
 

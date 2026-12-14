@@ -272,7 +272,11 @@ function SettingsModule:Init()
 
     local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     title:SetPoint("LEFT", headerIcon, "RIGHT", 8, 0)
-    title:SetText(L.ADDON_TITLE .. " |cff888888v" .. (ns.VERSION or "0.1.0") .. "|r")
+    local titleText = L.ADDON_TITLE
+    if ns.VERSION then
+        titleText = titleText .. " |cff888888v" .. ns.VERSION .. "|r"
+    end
+    title:SetText(titleText)
 
     local subtitle = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     subtitle:SetPoint("TOPLEFT", headerIcon, "BOTTOMLEFT", 0, -8)
@@ -322,10 +326,15 @@ function SettingsModule:Init()
         end
     end)
 
+    local cb8 = CreateCheckbox(panel, L.SETTINGS_HIDE_LOOT_CHAT, L.SETTINGS_HIDE_LOOT_CHAT_DESC, "hideLootRollChat", y)
+    cb8:ClearAllPoints()
+    cb8:SetPoint("TOPLEFT", 286, y)
+    y = y - 30
+
     local UpdateAnchorDisplay
     local moveWinBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     moveWinBtn:SetSize(130, 24)
-    moveWinBtn:SetPoint("TOPLEFT", 290, y - 1)
+    moveWinBtn:SetPoint("TOPLEFT", 20, y)
     moveWinBtn:SetText(L.SETTINGS_MOVE_BTN)
     moveWinBtn:SetScript("OnClick", function()
         if ns.RollTrackerFrame and ns.RollTrackerFrame.ToggleMoveMode then

@@ -5,10 +5,11 @@ ClearLoot = ns
 
 local rawVersion = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName, "Version")
     or (GetAddOnMetadata and GetAddOnMetadata(addonName, "Version"))
-if not rawVersion or rawVersion:find("project%-version") then
-    rawVersion = "0.1.0-dev"
+if rawVersion and rawVersion ~= "" and not rawVersion:find("project%-version") then
+    ns.VERSION = rawVersion:gsub("^[vV]", "")
+else
+    ns.VERSION = nil
 end
-ns.VERSION = rawVersion
 
 local DEFAULT_SETTINGS = {
     enabled = true,
@@ -18,6 +19,7 @@ local DEFAULT_SETTINGS = {
     keepOpenAfterMyRoll = true,
     hidePassed = false,
     hidePending = false,
+    hideLootRollChat = false, -- Hide loot roll spam in chat frames without breaking CHAT_MSG_LOOT tracking
     theme = "FOREVER",       -- "FOREVER", "CLASSIC", "MINIMALIST", "ELLESMERE", or "FLARE"
     choiceDisplay = "ICONS", -- "ICONS", "TEXT", or "BOTH"
     autoCloseDelay = 5,      -- 3, 5, 10, 15 (seconds), or 0 (Never)
