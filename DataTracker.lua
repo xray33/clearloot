@@ -13,11 +13,12 @@ DataTracker.ROLL_TYPE_RANDOM = 4
 DataTracker.ROLL_TYPE_PENDING = -1
 
 -- Priority order for sorting and provisional winner calculation (higher = higher priority)
+-- Follows WoW loot rules: Need > Greed / Disenchant (same tier) > Pass > Pending
 local ROLL_PRIORITY = {
     [DataTracker.ROLL_TYPE_RANDOM] = 4,
     [DataTracker.ROLL_TYPE_NEED] = 4,
     [DataTracker.ROLL_TYPE_GREED] = 3,
-    [DataTracker.ROLL_TYPE_DISENCHANT] = 2,
+    [DataTracker.ROLL_TYPE_DISENCHANT] = 3,
     [DataTracker.ROLL_TYPE_PASS] = 1,
     [DataTracker.ROLL_TYPE_PENDING] = 0,
 }
@@ -78,11 +79,14 @@ local function BuildChatPatterns()
         if entry then
             entry.rollType = rollType
             entry.isSelf = isSelf
+            entry.isChatSpam = true
             table.insert(chatPatterns, entry)
         end
     end
 
     -- Roll result lines (e.g. "Need Roll - 94 for [Item] by Player")
+    -- Keep more-specific patterns (like Role Bonus) before generic ones
+    AddGlobal("LOOT_ROLL_ROLLED_NEED_ROLE_BONUS", DataTracker.ROLL_TYPE_NEED, { "roll", "item", "player" })
     AddGlobal("LOOT_ROLL_ROLLED_NEED", DataTracker.ROLL_TYPE_NEED, { "roll", "item", "player" })
     AddGlobal("LOOT_ROLL_ROLLED_GREED", DataTracker.ROLL_TYPE_GREED, { "roll", "item", "player" })
     AddGlobal("LOOT_ROLL_ROLLED_DE", DataTracker.ROLL_TYPE_DISENCHANT, { "roll", "item", "player" })
@@ -103,18 +107,29 @@ local function BuildChatPatterns()
     AddGlobal("LOOT_ROLL_PASSED_SELF_AUTO", DataTracker.ROLL_TYPE_PASS, { "item" }, true)
 
     -- Winner / completion announcements (e.g. "Player won: [Item]", "You won: [Item]", "Everyone passed on: [Item]")
-    local function AddCompletionGlobal(globalName, order, isSelf)
+    -- Keep "Player won" / "You won" visible in chat (matching showLootSpam 0), while hiding "Everyone passed" spam
+    local function AddCompletionGlobal(globalName, order, isSelf, isChatSpam)
         local raw = _G[globalName]
         local entry = CreatePatternFromGlobalString(raw, order)
         if entry then
             entry.isCompletion = true
             entry.isSelf = isSelf
+            entry.isChatSpam = isChatSpam == true
             table.insert(chatPatterns, entry)
         end
     end
-    AddCompletionGlobal("LOOT_ROLL_WON", { "player", "item" }, false)
-    AddCompletionGlobal("LOOT_ROLL_YOU_WON", { "item" }, true)
-    AddCompletionGlobal("LOOT_ROLL_ALL_PASSED", { "item" }, false)
+    AddCompletionGlobal("LOOT_ROLL_WON", { "player", "item" }, false, false)
+    AddCompletionGlobal("LOOT_ROLL_YOU_WON", { "item" }, true, false)
+    AddCompletionGlobal("LOOT_ROLL_ALL_PASSED", { "item" }, false, true)
+
+    -- Chat-filter-only loot roll start lines (e.g. "|HlootHistory:...|h[Loot]|h: [Item]")
+    local rawStarted = _G.LOOT_ROLL_STARTED
+    local startedEntry = CreatePatternFromGlobalString(rawStarted, { "roll", "item" })
+    if startedEntry then
+        startedEntry.filterOnly = true
+        startedEntry.isChatSpam = true
+        table.insert(chatPatterns, startedEntry)
+    end
 
     -- Standard /roll pattern from RANDOM_ROLL_RESULT (e.g. "%s rolls %d (%d-%d)")
     local rawRandomRoll = _G.RANDOM_ROLL_RESULT or "%s rolls %d (%d-%d)"
@@ -413,10 +428,16 @@ function DataTracker:SetPlayerRoll(rollID, playerName, classFile, rollType, roll
     end
 
     if rollType ~= nil then
-        entry.rollType = rollType
+        -- Never downgrade an already-known choice back to Pending if another source lags behind
+        if rollType ~= self.ROLL_TYPE_PENDING or entry.rollType == self.ROLL_TYPE_PENDING then
+            entry.rollType = rollType
+        end
     end
     if rollScore ~= nil then
-        entry.rollScore = tonumber(rollScore)
+        local numScore = tonumber(rollScore)
+        if numScore and numScore > 0 then
+            entry.rollScore = numScore
+        end
     end
 end
 
@@ -451,7 +472,8 @@ function DataTracker:EvaluateSession(session)
     end)
 
     -- Provisional winner calculation:
-    -- Highest priority > PASS (Need > Greed > Disenchant) with highest numeric rollScore
+    -- Highest priority > PASS (Need > Greed / Disenchant) with highest numeric rollScore
+    local bestPrio = nil
     local bestType = nil
     local bestScore = -1
     local leaders = {}
@@ -460,13 +482,16 @@ function DataTracker:EvaluateSession(session)
     for _, p in ipairs(sortedPlayers) do
         if p.rollType == self.ROLL_TYPE_NEED or p.rollType == self.ROLL_TYPE_GREED or p.rollType == self.ROLL_TYPE_DISENCHANT or p.rollType == self.ROLL_TYPE_RANDOM then
             anyNonPass = true
+            local prio = ROLL_PRIORITY[p.rollType] or 0
             local score = p.rollScore or 0
-            if not bestType then
+            if not bestPrio then
+                bestPrio = prio
                 bestType = p.rollType
                 bestScore = score
                 leaders = { p }
-            elseif p.rollType == bestType then
+            elseif prio == bestPrio then
                 if score > bestScore then
+                    bestType = p.rollType
                     bestScore = score
                     leaders = { p }
                 elseif score == bestScore and score > 0 then
@@ -602,14 +627,16 @@ function DataTracker:SyncFromLootHistory(encounterID, lootListKey)
                             local name, class, rollType, roll, isWinner, isMe = C_LootHistory.GetPlayerInfo(itemIdx, playerIdx)
                             if name and not ns.IsSecretValue(name) then
                                 local mappedType = self.ROLL_TYPE_PENDING
-                                if rollType == LOOT_ROLL_TYPE_NEED or rollType == 1 then
-                                    mappedType = self.ROLL_TYPE_NEED
-                                elseif rollType == LOOT_ROLL_TYPE_GREED or rollType == 2 then
-                                    mappedType = self.ROLL_TYPE_GREED
-                                elseif rollType == LOOT_ROLL_TYPE_DISENCHANT or rollType == 3 then
-                                    mappedType = self.ROLL_TYPE_DISENCHANT
-                                elseif rollType == LOOT_ROLL_TYPE_PASS or rollType == 0 then
-                                    mappedType = self.ROLL_TYPE_PASS
+                                if rollType ~= nil then
+                                    if rollType == LOOT_ROLL_TYPE_NEED or rollType == 1 then
+                                        mappedType = self.ROLL_TYPE_NEED
+                                    elseif rollType == LOOT_ROLL_TYPE_GREED or rollType == 2 then
+                                        mappedType = self.ROLL_TYPE_GREED
+                                    elseif rollType == LOOT_ROLL_TYPE_DISENCHANT or rollType == 3 then
+                                        mappedType = self.ROLL_TYPE_DISENCHANT
+                                    elseif rollType == LOOT_ROLL_TYPE_PASS or rollType == 0 then
+                                        mappedType = self.ROLL_TYPE_PASS
+                                    end
                                 end
                                 self:SetPlayerRoll(rollID, name, class, mappedType, roll)
                             end
@@ -703,56 +730,70 @@ function DataTracker:OnCancelLootRoll(rollID)
     self:NotifyUI()
 end
 
+function DataTracker:IsLootRollChatSpam(msg)
+    if not msg or ns.IsSecretValue(msg) or type(msg) ~= "string" or msg == "" then
+        return false
+    end
+    for _, entry in ipairs(chatPatterns) do
+        if entry.isChatSpam and msg:match(entry.pattern) then
+            return true
+        end
+    end
+    return false
+end
+
 function DataTracker:OnChatMsgLoot(msg)
     if not msg or ns.IsSecretValue(msg) or type(msg) ~= "string" or msg == "" then return end
 
     for _, entry in ipairs(chatPatterns) do
-        local c1, c2, c3 = msg:match(entry.pattern)
-        if c1 then
-            local captures = { c1, c2, c3 }
-            local parsed = {}
-            for idx, key in ipairs(entry.order) do
-                parsed[key] = captures[idx]
-            end
+        if not entry.filterOnly then
+            local c1, c2, c3 = msg:match(entry.pattern)
+            if c1 then
+                local captures = { c1, c2, c3 }
+                local parsed = {}
+                for idx, key in ipairs(entry.order) do
+                    parsed[key] = captures[idx]
+                end
 
-            local playerName = parsed.player
-            if entry.isSelf then
-                local myDisplayName = ns.RosterInspector:GetUnitNames("player")
-                playerName = myDisplayName
-            end
-            local itemLink = parsed.item
-            local rollScore = parsed.roll and tonumber(parsed.roll) or nil
+                local playerName = parsed.player
+                if entry.isSelf then
+                    local myDisplayName = ns.RosterInspector:GetUnitNames("player")
+                    playerName = myDisplayName
+                end
+                local itemLink = parsed.item
+                local rollScore = parsed.roll and tonumber(parsed.roll) or nil
 
-            if entry.isCompletion and itemLink then
-                for i = #activeRollOrder, 1, -1 do
-                    local id = activeRollOrder[i]
-                    local session = rollsByID[id]
-                    if session and not session.isSimulated and not session.isClosed then
-                        if session.itemLink == itemLink or (session.itemName and itemLink:find(session.itemName, 1, true)) then
-                            session.isDone = true
-                            self:NotifyUI()
-                            break
+                if entry.isCompletion and itemLink then
+                    for i = #activeRollOrder, 1, -1 do
+                        local id = activeRollOrder[i]
+                        local session = rollsByID[id]
+                        if session and not session.isSimulated and not session.isClosed then
+                            if session.itemLink == itemLink or (session.itemName and itemLink:find(session.itemName, 1, true)) then
+                                session.isDone = true
+                                self:NotifyUI()
+                                break
+                            end
+                        end
+                    end
+                    return
+                end
+
+                if playerName and itemLink then
+                    -- Match to the most recent active roll session for this itemLink
+                    for i = #activeRollOrder, 1, -1 do
+                        local id = activeRollOrder[i]
+                        local session = rollsByID[id]
+                        if session and not session.isSimulated and not session.isClosed then
+                            if session.itemLink == itemLink or (session.itemName and itemLink:find(session.itemName, 1, true)) then
+                                self:SetPlayerRoll(id, playerName, nil, entry.rollType, rollScore)
+                                self:NotifyUI()
+                                break
+                            end
                         end
                     end
                 end
                 return
             end
-
-            if playerName and itemLink then
-                -- Match to the most recent active roll session for this itemLink
-                for i = #activeRollOrder, 1, -1 do
-                    local id = activeRollOrder[i]
-                    local session = rollsByID[id]
-                    if session and not session.isSimulated and not session.isClosed then
-                        if session.itemLink == itemLink or (session.itemName and itemLink:find(session.itemName, 1, true)) then
-                            self:SetPlayerRoll(id, playerName, nil, entry.rollType, rollScore)
-                            self:NotifyUI()
-                            break
-                        end
-                    end
-                end
-            end
-            return
         end
     end
 end
@@ -996,6 +1037,20 @@ function DataTracker:Init()
     ns:RegisterEvent("CHAT_MSG_LOOT", function(_, msg)
         DataTracker:OnChatMsgLoot(msg)
     end)
+
+    -- Optional chat display filter for loot roll spam (keeps CHAT_MSG_LOOT flowing to DataTracker above)
+    local addChatFilter = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+    if type(addChatFilter) == "function" then
+        pcall(addChatFilter, "CHAT_MSG_LOOT", function(_, _, msg)
+            if not (ns.db and ns.db.hideLootRollChat) then
+                return false
+            end
+            if DataTracker:IsLootRollChatSpam(msg) then
+                return true
+            end
+            return false
+        end)
+    end
 
     ns:RegisterEvent("CHAT_MSG_SYSTEM", function(_, msg)
         DataTracker:OnChatMsgSystem(msg)
